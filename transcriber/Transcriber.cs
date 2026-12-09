@@ -1,5 +1,3 @@
-#:property PublishAot=false
-
 using System.Text.Json;
 
 var dataDirectory = Path.GetFullPath("data");
