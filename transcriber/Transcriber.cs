@@ -1,35 +1,81 @@
 using System.Text.Json;
+using System.Xml;
+using Transcriber;
 
-var dataDirectory = Path.GetFullPath("data");
-var catalogPath = Path.Combine(dataDirectory, "podcasts.json");
+if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
+{
+    Console.Error.WriteLine("Run Transcriber with one argument, the path to the data directory.");
+    return 1;
+}
 
+string dataDirectory;
+string? name;
+string? feed;
 try
 {
-    var podcasts = LoadCatalog(catalogPath, dataDirectory);
+    dataDirectory = Path.GetFullPath(args[0]);
+    var podcasts = PodcastCatalog.Load(dataDirectory);
     var podcastNames = podcasts.Keys.ToArray();
     if (ReadPodcastSelection(podcastNames) is not { } selection)
         return 0;
 
-    if (selection != 0)
+    if (selection == 0)
     {
-        Console.WriteLine($"Selected podcast: {podcastNames[selection - 1]}");
-        return 0;
+        name = ReadPodcastName(podcasts);
+        if (name is null) return 0;
+
+        feed = ReadRssFeedUrl();
+        if (feed is null) return 0;
+
+        podcasts.Add(name, feed);
+        PodcastCatalog.Save(dataDirectory, podcasts);
     }
-
-    var name = ReadPodcastName(podcasts);
-    if (name is null) return 0;
-
-    var feed = ReadRssFeedUrl();
-    if (feed is null) return 0;
-
-    podcasts.Add(name, feed);
-    SaveCatalog(catalogPath, dataDirectory, podcasts);
-    return 0;
+    else
+    {
+        name = podcastNames[selection - 1];
+        feed = podcasts[name];
+    }
 }
-catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
 {
     Console.Error.WriteLine($"Could not access the podcast catalog: {error.Message}");
     return 1;
+}
+
+Console.WriteLine($"Selected podcast: {name}");
+var episodeQuery = ReadEpisodeQuery();
+if (episodeQuery is null) return 0;
+
+if (!Uri.TryCreate(feed, UriKind.Absolute, out var feedUrl) || !PodcastFeed.IsHttpUrl(feedUrl))
+{
+    Console.Error.WriteLine($"The RSS feed URL for '{name}' must be an absolute HTTP or HTTPS URL.");
+    return 1;
+}
+
+try
+{
+    using var client = new HttpClient();
+    var episode = await PodcastFeed.FindEpisodeAsync(client, feedUrl, episodeQuery);
+    Console.WriteLine($"Downloading episode: {episode.Title}");
+    var filePath = await EpisodeDownloader.DownloadEpisodeAsync(client, episode, name, dataDirectory);
+    Console.WriteLine($"Downloaded episode to: {filePath}");
+    return 0;
+}
+catch (Exception error) when (error is HttpRequestException or IOException or UnauthorizedAccessException
+    or XmlException or InvalidDataException or OperationCanceledException)
+{
+    Console.Error.WriteLine($"Could not download the episode: {error.Message}");
+    return 1;
+}
+
+static string? ReadEpisodeQuery()
+{
+    while (true)
+    {
+        Console.WriteLine("Which episode would you like to download? Enter all or part of its title:");
+        var title = Console.ReadLine()?.Trim();
+        if (title is null || title.Length > 0) return title;
+    }
 }
 
 static int? ReadPodcastSelection(IReadOnlyList<string> podcastNames)
@@ -70,26 +116,6 @@ static string? ReadPodcastName(Dictionary<string, string?> podcasts)
     }
 }
 
-static Dictionary<string, string?> LoadCatalog(string path, string directory)
-{
-    Directory.CreateDirectory(directory);
-
-    Dictionary<string, string?> podcasts;
-    try
-    {
-        var catalogJson = File.ReadAllText(path);
-        podcasts = JsonSerializer.Deserialize<Dictionary<string, string?>>(catalogJson)
-            ?? throw new JsonException("Expected a JSON object.");
-    }
-    catch (FileNotFoundException)
-    {
-        podcasts = new Dictionary<string, string?>();
-        SaveCatalog(path, directory, podcasts);
-    }
-
-    return podcasts;
-}
-
 static string? ReadRssFeedUrl()
 {
     while (true)
@@ -98,25 +124,9 @@ static string? ReadRssFeedUrl()
         var feed = Console.ReadLine()?.Trim();
         if (feed is null) return null;
 
-        if (Uri.TryCreate(feed, UriKind.Absolute, out var url)
-            && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps))
+        if (Uri.TryCreate(feed, UriKind.Absolute, out var url) && PodcastFeed.IsHttpUrl(url))
             return feed;
 
         Console.WriteLine("Enter an absolute HTTP or HTTPS URL.");
-    }
-}
-
-static void SaveCatalog(string path, string directory, Dictionary<string, string?> podcasts)
-{
-    var temporaryPath = Path.Combine(directory, Path.GetRandomFileName());
-    try
-    {
-        var json = JsonSerializer.Serialize(podcasts, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(temporaryPath, json);
-        File.Move(temporaryPath, path, overwrite: true);
-    }
-    finally
-    {
-        File.Delete(temporaryPath);
     }
 }

@@ -57,6 +57,6 @@ TestResult.xml
 nunit-*.xml
 
 
-./data
-./.idea
+/data/
+./.idea/
 *.DotSettings.user
