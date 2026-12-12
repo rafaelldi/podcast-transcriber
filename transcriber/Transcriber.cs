@@ -5,11 +5,19 @@ var catalogPath = Path.Combine(dataDirectory, "podcasts.json");
 
 try
 {
-    var name = ReadPodcastName();
     var podcasts = LoadCatalog(catalogPath, dataDirectory);
-
-    if (name is null || podcasts.Keys.Contains(name, StringComparer.OrdinalIgnoreCase))
+    var podcastNames = podcasts.Keys.ToArray();
+    if (ReadPodcastSelection(podcastNames) is not { } selection)
         return 0;
+
+    if (selection != 0)
+    {
+        Console.WriteLine($"Selected podcast: {podcastNames[selection - 1]}");
+        return 0;
+    }
+
+    var name = ReadPodcastName(podcasts);
+    if (name is null) return 0;
 
     var feed = ReadRssFeedUrl();
     if (feed is null) return 0;
@@ -24,13 +32,41 @@ catch (Exception error) when (error is IOException or UnauthorizedAccessExceptio
     return 1;
 }
 
-static string? ReadPodcastName()
+static int? ReadPodcastSelection(IReadOnlyList<string> podcastNames)
+{
+    Console.WriteLine("Which podcast would you like to work with?");
+    Console.WriteLine("0. Enter a new podcast");
+    for (var index = 0; index < podcastNames.Count; index++)
+    {
+        Console.WriteLine($"{index + 1}. {podcastNames[index]}");
+    }
+
+    while (true)
+    {
+        Console.WriteLine("Enter the podcast number:");
+        var input = Console.ReadLine();
+        if (input is null) return null;
+
+        if (int.TryParse(input, out var selection) && selection >= 0 && selection <= podcastNames.Count)
+            return selection;
+
+        Console.WriteLine($"Enter a number from 0 to {podcastNames.Count}.");
+    }
+}
+
+static string? ReadPodcastName(Dictionary<string, string?> podcasts)
 {
     while (true)
     {
-        Console.WriteLine("Which podcast would you like to work with?");
+        Console.WriteLine("What is the name of the new podcast?");
         var name = Console.ReadLine()?.Trim();
-        if (name is not "") return name;
+        if (name is null) return null;
+        if (name.Length == 0) continue;
+
+        if (!podcasts.Keys.Contains(name, StringComparer.OrdinalIgnoreCase))
+            return name;
+
+        Console.WriteLine("A podcast with that name is already in the catalog.");
     }
 }
 
