@@ -58,3 +58,5 @@ nunit-*.xml
 
 
 ./data
+./.idea
+*.DotSettings.user
