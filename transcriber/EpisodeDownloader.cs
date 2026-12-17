@@ -11,8 +11,8 @@ internal static class EpisodeDownloader
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         var audioPath = response.RequestMessage?.RequestUri?.AbsolutePath ?? episode.AudioUrl.AbsolutePath;
         var extension = GetAudioExtension(mediaType) ?? GetAudioExtension(episode.MediaType) ?? Path.GetExtension(audioPath);
-        var directory = Path.Combine(dataDirectory, SafeFileName(podcastName, "Podcast"));
-        var fileName = SafeFileName(episode.Title, "Episode") + extension;
+        var directory = Path.Combine(dataDirectory, SafeFileName(podcastName, "Podcast"), SafeFileName(episode.Title, "Episode"));
+        var fileName = "audio" + extension;
 
         return await SaveAudioAsync(response.Content, directory, fileName);
     }

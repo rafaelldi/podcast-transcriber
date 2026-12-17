@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Xml;
 using Transcriber;
 
-if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
+if (args.Length > 1 || (args.Length == 1 && string.IsNullOrWhiteSpace(args[0])))
 {
-    Console.Error.WriteLine("Run Transcriber with one argument, the path to the data directory.");
+    Console.Error.WriteLine("Run Transcriber with an optional path to the data directory (default: ./data).");
     return 1;
 }
 
@@ -13,7 +13,7 @@ string? name;
 string? feed;
 try
 {
-    dataDirectory = Path.GetFullPath(args[0]);
+    dataDirectory = Path.GetFullPath(args.Length == 0 ? "data" : args[0]);
     var podcasts = PodcastCatalog.Load(dataDirectory);
     var podcastNames = podcasts.Keys.ToArray();
     if (ReadPodcastSelection(podcastNames) is not { } selection)
