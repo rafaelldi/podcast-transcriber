@@ -1,0 +1,28 @@
+services:
+  whisper:
+    image: ghcr.io/ggml-org/whisper.cpp:main
+    command:
+      - |
+        set -eu
+        if [ ! -s /models/ggml-small.bin ]; then
+          staging=$$(mktemp -d /models/.download.XXXXXX)
+          trap 'rm -rf "$$staging"' EXIT
+          ./models/download-ggml-model.sh small "$$staging"
+          mv "$$staging/ggml-small.bin" /models/ggml-small.bin
+          rmdir "$$staging"
+          trap - EXIT
+        fi
+        exec whisper-server --host 0.0.0.0 --port 8000 --model /models/ggml-small.bin --language auto --convert
+    volumes:
+      - whisper-models:/models
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5m
+
+volumes:
+  whisper-models:

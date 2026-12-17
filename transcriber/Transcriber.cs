@@ -46,27 +46,41 @@ Console.WriteLine($"Selected podcast: {name}");
 var episodeQuery = ReadEpisodeQuery();
 if (episodeQuery is null) return 0;
 
-if (!Uri.TryCreate(feed, UriKind.Absolute, out var feedUrl) || !PodcastFeed.IsHttpUrl(feedUrl))
+if (!Uri.TryCreate(feed, UriKind.Absolute, out var feedUrl) || !UriUtilities.IsHttpUrl(feedUrl))
 {
     Console.Error.WriteLine($"The RSS feed URL for '{name}' must be an absolute HTTP or HTTPS URL.");
     return 1;
 }
 
+var step = "1/3 RSS feed";
 try
 {
     using var client = new HttpClient();
+    Console.WriteLine(FormatProgress(step, "Searching for the episode..."));
     var episode = await PodcastFeed.FindEpisodeAsync(client, feedUrl, episodeQuery);
-    Console.WriteLine($"Selected episode: {episode.Title}");
+    Console.WriteLine(FormatProgress(step, $"Found episode: {episode.Title}"));
+
+    step = "2/3 Audio download";
+    Console.WriteLine(FormatProgress(step, "Checking for saved audio and downloading if needed..."));
     var (filePath, downloaded) = await EpisodeDownloader.DownloadEpisodeAsync(client, episode, name, dataDirectory);
-    Console.WriteLine(downloaded ? $"Downloaded episode to: {filePath}" : $"Using existing audio: {filePath}");
+    Console.WriteLine(FormatProgress(step,
+        downloaded ? $"Downloaded episode to: {filePath}" : $"Using existing audio: {filePath}"));
+
+    step = "3/3 Transcription";
+    Console.WriteLine(FormatProgress(step, "Checking for a saved transcript and transcribing if needed..."));
+    var (transcriptPath, transcribed) = await EpisodeTranscriber.TranscribeAsync(filePath);
+    Console.WriteLine(FormatProgress(step,
+        transcribed ? $"Saved transcript to: {transcriptPath}" : $"Using existing transcript: {transcriptPath}"));
     return 0;
 }
 catch (Exception error) when (error is HttpRequestException or IOException or UnauthorizedAccessException
     or XmlException or InvalidDataException or OperationCanceledException)
 {
-    Console.Error.WriteLine($"Could not download the episode: {error.Message}");
+    Console.Error.WriteLine(FormatProgress(step, $"Failed: {error.Message}"));
     return 1;
 }
+
+static string FormatProgress(string step, string message) => $"[{DateTime.Now:HH:mm:ss}] [{step}] {message}";
 
 static string? ReadEpisodeQuery()
 {
@@ -124,7 +138,7 @@ static string? ReadRssFeedUrl()
         var feed = Console.ReadLine()?.Trim();
         if (feed is null) return null;
 
-        if (Uri.TryCreate(feed, UriKind.Absolute, out var url) && PodcastFeed.IsHttpUrl(url))
+        if (Uri.TryCreate(feed, UriKind.Absolute, out var url) && UriUtilities.IsHttpUrl(url))
             return feed;
 
         Console.WriteLine("Enter an absolute HTTP or HTTPS URL.");

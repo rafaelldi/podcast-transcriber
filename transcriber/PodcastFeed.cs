@@ -20,8 +20,6 @@ internal static class PodcastFeed
         return FindEpisode(feed, baseUrl, query);
     }
 
-    internal static bool IsHttpUrl(Uri url) => url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps;
-
     private static PodcastEpisode FindEpisode(XDocument feed, Uri baseUrl, string query)
     {
         var rssNamespace = feed.Root?.Name.Namespace ?? XNamespace.None;
@@ -36,7 +34,7 @@ internal static class PodcastFeed
         var enclosure = episode.Element(rssNamespace + "enclosure");
         var enclosureUrl = (string?)enclosure?.Attribute("url");
         if (string.IsNullOrWhiteSpace(enclosureUrl)
-            || !Uri.TryCreate(baseUrl, enclosureUrl, out var audioUrl) || !IsHttpUrl(audioUrl))
+            || !Uri.TryCreate(baseUrl, enclosureUrl, out var audioUrl) || !UriUtilities.IsHttpUrl(audioUrl))
             throw new InvalidDataException($"The episode '{title}' does not have a valid audio URL.");
 
         return new PodcastEpisode(title, audioUrl, (string?)enclosure?.Attribute("type"));
