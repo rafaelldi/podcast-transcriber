@@ -52,7 +52,7 @@ if (!Uri.TryCreate(feed, UriKind.Absolute, out var feedUrl) || !UriUtilities.IsH
     return 1;
 }
 
-var step = "1/3 RSS feed";
+var step = "1/4 RSS feed";
 try
 {
     using var client = new HttpClient();
@@ -60,17 +60,21 @@ try
     var episode = await PodcastFeed.FindEpisodeAsync(client, feedUrl, episodeQuery);
     Console.WriteLine(FormatProgress(step, $"Found episode: {episode.Title}"));
 
-    step = "2/3 Audio download";
+    step = "2/4 Audio download";
     Console.WriteLine(FormatProgress(step, "Checking for saved audio and downloading if needed..."));
     var (filePath, downloaded) = await EpisodeDownloader.DownloadEpisodeAsync(client, episode, name, dataDirectory);
     Console.WriteLine(FormatProgress(step,
         downloaded ? $"Downloaded episode to: {filePath}" : $"Using existing audio: {filePath}"));
 
-    step = "3/3 Transcription";
+    step = "3/4 Transcription";
     Console.WriteLine(FormatProgress(step, "Checking for a saved transcript and transcribing if needed..."));
     var (transcriptPath, transcribed) = await EpisodeTranscriber.TranscribeAsync(filePath);
     Console.WriteLine(FormatProgress(step,
         transcribed ? $"Saved transcript to: {transcriptPath}" : $"Using existing transcript: {transcriptPath}"));
+
+    step = "4/4 Episode page";
+    var pagePath = await EpisodePage.WriteAsync(episode.Title, filePath, transcriptPath);
+    Console.WriteLine(FormatProgress(step, $"Open in a browser: {pagePath}"));
     return 0;
 }
 catch (Exception error) when (error is HttpRequestException or IOException or UnauthorizedAccessException
