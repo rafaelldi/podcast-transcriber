@@ -26,8 +26,14 @@ dotnet run --project transcriber
 
 Select a podcast and an episode in the terminal. The utility sends audio to
 `http://127.0.0.1:8000/inference`. Set `WHISPER_URL` to override the endpoint.
-The catalog, downloaded audio, and `transcript.txt` are stored under `./data`
-by default. Select the same episode again to retry a failed transcription
-using the saved audio. The utility reuses an existing transcript.
+The catalog, downloaded audio, and transcripts are stored under `./data`
+by default. The utility saves the text and timestamps together in
+`transcript.json` and reuses it on later runs. Click a timestamp to play from that
+point. The page highlights the current segment during playback. It includes a
+copy of the audio so it still works when the browser can open only `index.html`.
+
+Select the same episode again to retry a failed transcription or add timestamps
+to an episode that only has `transcript.txt`. The utility uses the saved audio
+and preserves the existing text file.
 
 Run `podman compose down` to stop Whisper while keeping the model cache.

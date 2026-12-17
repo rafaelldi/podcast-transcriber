@@ -5,6 +5,7 @@ namespace Transcriber;
 internal static class PodcastCatalog
 {
     private const string FileName = "podcasts.json";
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     internal static Dictionary<string, string?> Load(string directory)
     {
@@ -29,7 +30,7 @@ internal static class PodcastCatalog
         var temporaryPath = Path.Combine(directory, Path.GetRandomFileName());
         try
         {
-            var json = JsonSerializer.Serialize(podcasts, new JsonSerializerOptions { WriteIndented = true });
+            var json = JsonSerializer.Serialize(podcasts, JsonOptions);
             File.WriteAllText(temporaryPath, json);
             File.Move(temporaryPath, Path.Combine(directory, FileName), overwrite: true);
         }
