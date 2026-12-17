@@ -56,9 +56,9 @@ try
 {
     using var client = new HttpClient();
     var episode = await PodcastFeed.FindEpisodeAsync(client, feedUrl, episodeQuery);
-    Console.WriteLine($"Downloading episode: {episode.Title}");
-    var filePath = await EpisodeDownloader.DownloadEpisodeAsync(client, episode, name, dataDirectory);
-    Console.WriteLine($"Downloaded episode to: {filePath}");
+    Console.WriteLine($"Selected episode: {episode.Title}");
+    var (filePath, downloaded) = await EpisodeDownloader.DownloadEpisodeAsync(client, episode, name, dataDirectory);
+    Console.WriteLine(downloaded ? $"Downloaded episode to: {filePath}" : $"Using existing audio: {filePath}");
     return 0;
 }
 catch (Exception error) when (error is HttpRequestException or IOException or UnauthorizedAccessException

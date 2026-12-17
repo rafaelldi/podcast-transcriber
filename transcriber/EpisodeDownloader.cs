@@ -2,19 +2,28 @@ namespace Transcriber;
 
 internal static class EpisodeDownloader
 {
-    internal static async Task<string> DownloadEpisodeAsync(
+    internal static async Task<(string FilePath, bool Downloaded)> DownloadEpisodeAsync(
         HttpClient client, PodcastEpisode episode, string podcastName, string dataDirectory)
     {
+        var directory = Path.Combine(dataDirectory, SafeFileName(podcastName, "Podcast"), SafeFileName(episode.Title, "Episode"));
+        if (Directory.Exists(directory))
+        {
+            var existingAudioPath = Directory.EnumerateFiles(directory, "audio*")
+                .FirstOrDefault(path => Path.GetFileNameWithoutExtension(path) == "audio");
+            if (existingAudioPath is not null)
+                return (existingAudioPath, false);
+        }
+
         using var response = await client.GetAsync(episode.AudioUrl, HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
 
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         var audioPath = response.RequestMessage?.RequestUri?.AbsolutePath ?? episode.AudioUrl.AbsolutePath;
         var extension = GetAudioExtension(mediaType) ?? GetAudioExtension(episode.MediaType) ?? Path.GetExtension(audioPath);
-        var directory = Path.Combine(dataDirectory, SafeFileName(podcastName, "Podcast"), SafeFileName(episode.Title, "Episode"));
         var fileName = "audio" + extension;
 
-        return await SaveAudioAsync(response.Content, directory, fileName);
+        var filePath = await SaveAudioAsync(response.Content, directory, fileName);
+        return (filePath, true);
     }
 
     private static async Task<string> SaveAudioAsync(HttpContent content, string directory, string fileName)
